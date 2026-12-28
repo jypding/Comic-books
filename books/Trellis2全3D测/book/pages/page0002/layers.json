@@ -1,0 +1,153 @@
+{
+  "width": 1600,
+  "height": 1232,
+  "bgZ": -0.8,
+  "layers": [
+    {
+      "id": "bg",
+      "type": "background",
+      "src": "layers/bg.png",
+      "z": -0.8,
+      "bbox": null,
+      "offset": {
+        "x": 200,
+        "y": 320,
+        "w": 1600,
+        "h": 1232,
+        "note": "原画矩形在 bg.png 内的像素偏移；均等扩边 左200/右200/上320/下320，原画居中"
+      }
+    },
+    {
+      "id": "branch_l",
+      "type": "foliage",
+      "src": "layers/branch_l.png",
+      "z": 0.15,
+      "bbox": null,
+      "amp": 0.085,
+      "speed": 0.8,
+      "phase": 0.0,
+      "dir": 1,
+      "opacity": 0.7
+    },
+    {
+      "id": "branch_r",
+      "type": "foliage",
+      "src": "layers/branch_r.png",
+      "z": 0.15,
+      "bbox": null,
+      "amp": 0.06,
+      "speed": 0.95,
+      "phase": 1.8,
+      "dir": -1,
+      "opacity": 0.8
+    },
+    {
+      "id": "elder3",
+      "type": "midground",
+      "visible": true,
+      "src": "layers/full_elder3.png",
+      "z": -0.4,
+      "bbox": [
+        821,
+        119,
+        1048,
+        441
+      ],
+      "shadowOpacity": 0.25,
+      "shadowScale": 0.6,
+      "shadowZ": -0.45
+    },
+    {
+      "id": "man",
+      "type": "midground",
+      "visible": true,
+      "src": "layers/full_man.png",
+      "z": -0.05,
+      "bbox": [
+        436,
+        193,
+        739,
+        869
+      ],
+      "shadowOpacity": 0.62,
+      "shadowScale": 0.62,
+      "shadowZ": -0.72
+    },
+    {
+      "id": "woman",
+      "type": "foreground",
+      "visible": false,
+      "src": "layers/full_woman.png",
+      "z": 0.2,
+      "bbox": [
+        46,
+        106,
+        454,
+        1193
+      ],
+      "shadowOpacity": 0.62,
+      "shadowScale": 0.62,
+      "shadowZ": -0.72,
+      "note": "静态贴片原色直出；90 帧步态动画条目保留在 anim/woman，恢复动画时把下面 anim 段加回即可"
+    },
+    {
+      "id": "elder4",
+      "type": "foreground",
+      "visible": false,
+      "src": "layers/full_elder4.png",
+      "z": 0.35,
+      "bbox": [
+        971,
+        393,
+        1600,
+        1162
+      ],
+      "shadowOpacity": 0.55,
+      "shadowScale": 0.8,
+      "shadowZ": -0.72
+    },
+    {
+      "id": "duo_handover",
+      "type": "foreground",
+      "src": "layers/duo_handover_duo.png",
+      "z": 0.35,
+      "bbox": [
+        46,
+        106,
+        1600,
+        1193
+      ],
+      "shadowOpacity": 0.0,
+      "anim": {
+        "dir": "anim/duo_handover_duo",
+        "frames": 154,
+        "fps": 24,
+        "prefix": "frame_",
+        "ext": "png"
+      },
+      "visible": true,
+      "note": "双人递接 154 帧 RGBA 序列；女子+elder4 由本帧序列驱动，GLB 静态网格在前端隐藏避免叠影"
+    },
+    {
+      "id": "duo_25d",
+      "type": "foreground",
+      "visible": false,
+      "src": "layers/duo_25d.png",
+      "z": 0.35,
+      "bbox": [
+        46,
+        106,
+        1600,
+        1193
+      ],
+      "shadowOpacity": 0.0,
+      "anim": {
+        "dir": "anim/duo_25d",
+        "frames": 90,
+        "fps": 24,
+        "prefix": "frame_",
+        "ext": "png"
+      }
+    }
+  ]
+}

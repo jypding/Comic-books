@@ -1,0 +1,101 @@
+{
+  "width": 1600,
+  "height": 1232,
+  "bgZ": -0.8,
+  "layers": [
+    {
+      "id": "bg",
+      "type": "background",
+      "src": "layers/bg.png",
+      "z": -0.8,
+      "bbox": null,
+      "offset": {
+        "x": 200,
+        "y": 320,
+        "w": 1600,
+        "h": 1232,
+        "note": "原画矩形在 bg.png(2000x1872) 内的像素偏移；均等扩边 左200/右200/上320/下320，原画居中"
+      }
+    },
+    {
+      "id": "branch_l",
+      "type": "foliage",
+      "src": "layers/branch_l.png",
+      "z": 0.15,
+      "bbox": null,
+      "amp": 0.085,
+      "speed": 0.8,
+      "phase": 0.0,
+      "dir": 1,
+      "opacity": 0.7
+    },
+    {
+      "id": "branch_r",
+      "type": "foliage",
+      "src": "layers/branch_r.png",
+      "z": 0.15,
+      "bbox": null,
+      "amp": 0.06,
+      "speed": 0.95,
+      "phase": 1.8,
+      "dir": -1,
+      "opacity": 0.8
+    },
+    {
+      "id": "elder3",
+      "type": "midground",
+      "visible": true,
+      "src": "layers/full_elder3.png",
+      "z": -0.4,
+      "bbox": [821, 119, 1048, 441],
+      "shadowOpacity": 0.12,
+      "shadowScale": 0.5,
+      "shadowZ": -0.45
+    },
+    {
+      "id": "man",
+      "type": "midground",
+      "visible": true,
+      "src": "layers/full_man.png",
+      "z": -0.05,
+      "bbox": [436, 193, 739, 869],
+      "shadowOpacity": 0.0,
+      "shadowScale": 0.62,
+      "shadowZ": -0.72
+    },
+    {
+      "id": "duo_handover",
+      "type": "foreground",
+      "visible": true,
+      "src": "layers/duo_handover_duo.png",
+      "z": 0.35,
+      "bbox": [46, 106, 1600, 1193],
+      "anim": {
+        "dir": "anim/duo_handover_duo_lit",
+        "frames": 154,
+        "fps": 24,
+        "prefix": "frame_",
+        "ext": "png",
+        "loop": false
+      },
+      "note": "女子+灰袍老者双人递接 154 帧 RGBA 序列；贴片路线，不建 relief 壳，前端无静态网格叠影"
+    },
+    {
+      "id": "duo_shadow",
+      "type": "shadow",
+      "visible": true,
+      "follow": "duo_handover",
+      "z": 0.1,
+      "bbox": null,
+      "anim": {
+        "dir": "anim/duo_handover_duo_shadow",
+        "frames": 154,
+        "fps": 24,
+        "prefix": "frame_",
+        "ext": "png",
+        "loop": false
+      },
+      "note": "双人贴身影序列：跟随 duo_handover 同帧号切帧，影在人物层下方；不建椭圆兜底大圈影"
+    }
+  ]
+}

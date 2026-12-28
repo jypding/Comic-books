@@ -1,52 +1,56 @@
-node_modules/
-dist/
-*.blend1
-*.blend2
+# 临时文件
+Untitled/
+*.bak_*
+_backups/
+
+# AI 运行缓存/日志
+.reasonix/
+.trae/
+
+# Python 缓存
 __pycache__/
 *.pyc
-.DS_Store
-Thumbs.db
 
+# Blender 自动保存备份
+*.blend1
+*.blend2
+projects/
+projects/proj/
 
-# ===== Blender 补充备份 =====
-*.blend11
-*.blend12
-
-# ===== 临时/调试文件 =====
-*.tmp
+# 发布副本内的本地备份目录与备份文件
+**/_backup/
+**/_backup/**
+**/_backup*/
 *.bak
-*.bak_*
 *.bak-*
-*.crash.txt
-*.log
+*.bak_*
+bubble_data_backup_*.json
 
-# ===== Python 补充 =====
-*.pyo
-
-# ===== 构建缓存 =====
-.vite/
-build/
-
-
-# ===== Blender 源文件（网页不需要） =====
-books/**/*.blend
-books/**/*.blend1
-books/**/*.blend11
-
-# ===== 调试脚本 =====
-books/**/reader_sample/add_audio.py
-books/**/reader_sample/fix_draco.py
-books/**/fix_*.py
-books/**/_*.py
-
-
-# ===== 3D 漫画源文件（网页不需要） =====
-projects/**/*.blend
-projects/**/*.blend1
-projects/**/*.blend11
-
-# 临时排除超大 GLB 项目
-books/page2/
-
-# viewer-needle 本地 dev legacy 副本（部署脚本的冗余拷贝，不进网站）
+# viewer-needle 仅为本地 dev fallback，其帧序列/音频/图片由 Deploy 本地拷贝，不进仓库
 viewer-needle/book/
+viewer-needle/audio/
+viewer-needle/images/
+viewer-needle/assets/
+
+dist/
+node_modules/
+jyp_publish_3d.log
+
+# Trellis2 发布副本内的制作中间产物与未采用旧序列（线上不加载，磁盘留底不进仓库）
+books/Trellis2全3D测/book/ai_generated/
+books/Trellis2全3D测/book/layers25d/
+books/Trellis2全3D测/book/_lightlab/
+books/Trellis2全3D测/book/_lightlab_p0004/
+books/Trellis2全3D测/book/docs/
+books/Trellis2全3D测/book/assets/actors/2.5D/woman/anim/
+books/Trellis2全3D测/book/pages/page0000/anim/duo_seq/
+books/Trellis2全3D测/book/pages/page0000/anim/duo_seq_lit/
+books/Trellis2全3D测/book/pages/page0000/anim/woman_seq/
+books/Trellis2全3D测/book/pages/page0000/anim/seq/
+books/Trellis2全3D测/book/pages/page0002/anim/duo_handover/
+books/Trellis2全3D测/book/pages/page0002/anim/duo_handover_safe/
+books/Trellis2全3D测/book/pages/page0002/anim/woman/
+books/Trellis2全3D测/book/pages/page0004/anim/duo_handover_duo/
+books/Trellis2全3D测/book/pages/page0001/
+books/Trellis2全3D测/book/pages/page0003/
+books/Trellis2全3D测/book/pages/page0002/assets/video/

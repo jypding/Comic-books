@@ -1,0 +1,72 @@
+{
+  "width": 1280,
+  "height": 992,
+  "bgZ": -0.8,
+  "layers": [
+    {
+      "id": "bg",
+      "type": "background",
+      "src": "layers/bg.png",
+      "z": -0.8,
+      "bbox": null,
+      "offset": {
+        "x": 160,
+        "y": 320,
+        "w": 1280,
+        "h": 992,
+        "note": "原画矩形在 bg.png(1600x1568) 内的像素偏移；左右各扩160、上扩320、下扩256，v5 石板地面+连续瓦面"
+      }
+    },
+    {
+      "id": "spy",
+      "type": "midground",
+      "visible": true,
+      "src": "layers/spy.png",
+      "z": -0.2,
+      "bbox": [0, 290, 185, 800],
+      "shadowOpacity": 0.15,
+      "shadowScale": 0.6,
+      "peek": {
+        "ampPx": 26,
+        "speed": 1.5,
+        "phase": 0.6
+      },
+      "note": "柱后窥视男子：横向往复探头缩回（peek 正弦位移）"
+    },
+    {
+      "id": "duo_shadow",
+      "type": "shadow",
+      "visible": true,
+      "z": 0.05,
+      "follow": "duo",
+      "anim": {
+        "dir": "anim/duo_shadow",
+        "frames": 107,
+        "fps": 24,
+        "prefix": "frame_",
+        "ext": "png",
+        "loop": false
+      },
+      "note": "双人落地接触影序列：整幅 RGBA 柔边团，帧号 follow duo 跟随；离线 v6 方向拖影，验收中可撤层"
+    },
+    {
+      "id": "duo",
+      "type": "foreground",
+      "visible": true,
+      "src": "layers/duo.png",
+      "z": 0.35,
+      "bbox": [390, 185, 1125, 850],
+      "shadowOpacity": 0.30,
+      "shadowScale": 1.35,
+      "anim": {
+        "dir": "anim/duo_seq_lit_v2",
+        "frames": 107,
+        "fps": 24,
+        "prefix": "frame_",
+        "ext": "png",
+        "loop": false
+      },
+      "note": "老者探身回带+女子侧身抱盘后缩 107 帧双人整幅 RGBA 伪光照序列(duo_seq_lit)；播完停末帧不回绕，覆盖到配音结束"
+    }
+  ]
+}

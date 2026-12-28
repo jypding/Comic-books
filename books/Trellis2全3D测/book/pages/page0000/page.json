@@ -1,0 +1,28 @@
+{
+  "page_id": "page0000",
+  "scene": "p.0000.w100h100",
+  "title": "Page 1",
+  "thumbnail": "thumb.png",
+  "width": 1024,
+  "height": 1024,
+  "camera": {
+    "blender_camera_name": "Camera.0000"
+  },
+  "dialogue": {
+    "text": "堂屋内，女子双手将盘盏递与榻上老者，老者俯身相接。门后一人持棍，正悄悄探目窥望。",
+    "speaker": "旁白",
+    "audio": ""
+  },
+  "media": [],
+  "animations": {
+    "active_actions": [
+      "2图像动作"
+    ]
+  },
+  "model": {
+    "glb": "scene.glb",
+    "splat": null
+  },
+  "next": "page0001",
+  "prev": null
+}

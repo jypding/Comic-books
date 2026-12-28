@@ -1,0 +1,16 @@
+{
+  "name": "woman",
+  "group": "2.5D",
+  "base": "base.png",
+  "mesh": "",
+  "anim": {
+    "dir": "anim",
+    "frames": 90,
+    "fps": 24,
+    "prefix": "frame_",
+    "ext": "png"
+  },
+  "bbox": [46, 106, 454, 1193],
+  "shadowOpacity": 0.62,
+  "note": "原画女子，2.5D 无骨；动画为预生成 RGBA 帧序列，前端按帧循环播放，不绑骨"
+}

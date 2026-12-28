@@ -1,0 +1,57 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width,initial-scale=1">
+    <title>连环画演播台</title>
+    <link rel="stylesheet" href="assets/css/styles.css?v=112">
+    <link rel="manifest" href="manifest.json">
+</head>
+<body>
+    <div id="loading-overlay">
+        <div class="spinner"></div>
+        <div id="loading-text">加载漫画中...</div>
+    </div>
+    <div id="error-overlay"></div>
+
+    <!-- 章节片头封面：打开网页先展示标题/简介/进入按钮，点"开始阅读"后进入演播 -->
+    <div id="cover-overlay">
+        <div class="cover-card">
+            <div class="cover-badge">连环画 · 3D 演播</div>
+            <h1 class="cover-title" id="cover-title">连环画</h1>
+            <p class="cover-intro" id="cover-intro"></p>
+            <button id="btn-start" class="cover-btn">开始阅读 ▶</button>
+            <div id="cover-thumbs" class="cover-thumbs"></div>
+        </div>
+    </div>
+
+    <div id="canvas-container"></div>
+    <div id="vertical-scroll-container"></div>
+    
+    <div id="ui-overlay">
+        <div class="header">
+            <h1 class="title" id="book-title">连环画</h1>
+            <div id="page-indicator" style="color: #94a3b8; font-size: 14px; margin-top: 5px;">第 - 页 / 共 - 页</div>
+        </div>
+        <div class="controls">
+            <button id="btn-prev" class="btn">◀ 上一页</button>
+            <button id="btn-next" class="btn">下一页 ▶</button>
+            <button id="btn-toggle-mode" class="btn" style="border-color: #38bdf8;">切换模式：分页</button>
+            <button id="btn-bubble-audio" class="btn" style="border-color: #f59e0b;">🔊 语音：开</button>
+            <div id="paging-hint" style="color: #64748b; font-size: 12px; margin-left: 10px;">[左右方向键翻页]</div>
+        </div>
+    </div>
+
+    <!-- 底部台词脚本条：跟随当前激活对白句显示说话人 + 台词 -->
+    <div id="bubble-strip"></div>
+
+    <!-- Vendor Scripts (UMD) -->
+    <script src="assets/js/vendors/three.min.js"></script>
+    <script src="assets/js/vendors/GLTFLoader.js"></script>
+    <script src="assets/js/vendors/OrbitControls.js"></script>
+    
+    <!-- App Script -->
+    <script src="assets/js/app.js?v=219"></script>
+        
+    </body>
+</html>

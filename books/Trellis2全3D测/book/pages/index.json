@@ -1,0 +1,27 @@
+{
+  "book_title": "s01e01",
+  "intro": "古典工笔连环画：堂屋递盘、庭院相迎、闺房低语，逐页演播。",
+  "pages": [
+    {
+      "page_id": "page0000",
+      "title": "第一幕",
+      "thumbnail": "page0000/thumb.png",
+      "width": 1024,
+      "height": 1024
+    },
+    {
+      "page_id": "page0002",
+      "title": "第二幕",
+      "thumbnail": "page0002/thumb.png",
+      "width": 1024,
+      "height": 1024
+    },
+    {
+      "page_id": "page0004",
+      "title": "第三幕",
+      "thumbnail": "page0004/thumb.png",
+      "width": 1024,
+      "height": 1024
+    }
+  ]
+}

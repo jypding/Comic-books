@@ -1,0 +1,28 @@
+{
+  "page_id": "page0004",
+  "scene": "p.0004.w100h100",
+  "title": "Page 5",
+  "thumbnail": "thumb.png",
+  "width": 1024,
+  "height": 1024,
+  "camera": {
+    "blender_camera_name": "Camera.0004"
+  },
+  "dialogue": {
+    "text": "阶前花裙女子托盘缓步而来，蓝衣持棍男子侍立门侧。门内老者凭几而坐，右侧灰袍老者跪奉盘盏，相让再三。",
+    "speaker": "旁白",
+    "audio": ""
+  },
+  "media": [],
+  "animations": {
+    "active_actions": [
+      "2图像动作"
+    ]
+  },
+  "model": {
+    "glb": "scene.glb",
+    "splat": null
+  },
+  "next": null,
+  "prev": "page0003"
+}

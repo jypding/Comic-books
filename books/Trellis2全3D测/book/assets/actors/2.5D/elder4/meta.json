@@ -1,0 +1,10 @@
+{
+  "name": "elder4",
+  "group": "2.5D",
+  "base": "base.png",
+  "mesh": "",
+  "anim": null,
+  "bbox": [971, 393, 1600, 1162],
+  "shadowOpacity": 0.55,
+  "note": "原画老者，2.5D 无骨；当前静态站桩，暂无帧序列，动作需另行出片后补 anim 目录"
+}
