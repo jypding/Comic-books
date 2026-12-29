@@ -324,10 +324,12 @@
                 video.autoplay = true;
                 video.playsInline = true;
                 video.crossOrigin = 'anonymous';
+                video.preload = 'auto';
                 video.style.display = 'none';
                 document.body.appendChild(video);
                 videoCache.set(url, video);
             }
+            this.fullFrameVideo = video;
             const tex = new THREE.VideoTexture(video);
             tex.colorSpace = THREE.SRGBColorSpace;
             tex.flipY = true;
@@ -362,13 +364,21 @@
             if (this.camera) {
                 this.camera.position.set(0, 0, 8);
                 this.camera.lookAt(0, 0, 0);
+                // 整幅模式相机投影按视口比例，避免视频自身比例导致两侧黑边
+                this.camera.aspect = window.innerWidth / window.innerHeight;
+                this.camera.updateProjectionMatrix();
             }
             this.fitFullFrame();
-            video.play().catch(() => {
-                const resume = () => video.play();
-                window.addEventListener('click', resume, { once: true });
-                window.addEventListener('touchstart', resume, { once: true });
-            });
+            if (frameViews[currentIdx] === this) {
+                video.play().catch(() => {
+                    const resume = () => video.play();
+                    window.addEventListener('click', resume, { once: true });
+                    window.addEventListener('touchstart', resume, { once: true });
+                });
+            } else {
+                // 预载的相邻幕：先暂停，等切到该页再播放
+                video.pause();
+            }
             console.log(`[FULLFRAME] ${this.pageId} -> ${url}`);
         }
 
@@ -385,6 +395,17 @@
             const BH = m.geometry.parameters.height;
             const s = Math.max(hw / (BW / 2), hh / (BH / 2));
             m.scale.set(s, s, 1);
+        }
+
+        // [FULLFRAME] 整幅视频：当前页播放，非当前页暂停（释放后台解码，避免翻过后持续解码累积）
+        setFullFrameActive(active) {
+            const v = this.fullFrameVideo;
+            if (!v) return;
+            if (active) {
+                if (v.paused) v.play().catch(() => {});
+            } else {
+                if (!v.paused) v.pause();
+            }
         }
 
         // 按真实 Art 盒把取景适配到视口：Art 盒 contain 填满、四周留少量边距；
@@ -1502,6 +1523,16 @@
         frame.initControls(renderer.domElement);
         frame.load();
         pageIndicator.textContent = `第 ${idx + 1} 页 / 共 ${pages.length} 页`;
+        // 整幅视频：非当前页暂停释放后台解码，当前页恢复播放
+        frameViews.forEach((f, i) => {
+            if (typeof f.setFullFrameActive === 'function') f.setFullFrameActive(i === idx);
+        });
+        // 相邻幕预加载：后台下载进缓存，非当前页保持暂停
+        [idx - 1, idx + 1].forEach(neighbor => {
+            if (neighbor < 0 || neighbor >= frameViews.length) return;
+            const nf = frameViews[neighbor];
+            if (nf && !nf.loaded && !nf.loading) nf.load();
+        });
         // 换页后按新 Scene 重绘气泡条带
         if (typeof refreshBubblesForCurrentPage === "function") {
             refreshBubblesForCurrentPage();
@@ -1533,8 +1564,9 @@
         const aspect = window.innerWidth / window.innerHeight;
         frameViews.forEach(f => {
             if (f.camera) {
-                // scrolling 视口是原画横条矩形，相机 aspect 用原画比，不跟随整窗竖屏比
-                f.camera.aspect = (f.width && f.height) ? f.width / f.height : aspect;
+                // 整幅模式按视口比例投影；scrolling 视口是原画横条矩形，相机 aspect 用原画比
+                const ffMode = !!f.fullFrameMesh;
+                f.camera.aspect = ffMode ? aspect : ((f.width && f.height) ? f.width / f.height : aspect);
                 f.camera.updateProjectionMatrix();
             }
             f.updatePlaceholderSize();
@@ -1625,9 +1657,13 @@
                     const winH = window.innerHeight;
                     const frameAspect = frame.width / frame.height;
                     const winAspect = winW / winH;
-                    
+                    const ffMode = !!frame.fullFrameMesh;
+
                     let viewW, viewH, viewL, viewB;
-                    if (winAspect > frameAspect) {
+                    if (ffMode) {
+                        // 整幅视频：全屏视口，相机按视口比例，cover 铺满不留黑边
+                        viewW = winW; viewH = winH; viewL = 0; viewB = 0;
+                    } else if (winAspect > frameAspect) {
                         viewH = winH;
                         viewW = winH * frameAspect;
                         viewL = (winW - viewW) / 2;
@@ -1638,10 +1674,13 @@
                         viewL = 0;
                         viewB = (winH - viewH) / 2;
                     }
-                    
+
                     renderer.setViewport(viewL, viewB, viewW, viewH);
                     renderer.setScissor(viewL, viewB, viewW, viewH);
-                    if (frame.camera) { frame.camera.aspect = viewW / viewH; frame.camera.updateProjectionMatrix(); }
+                    if (frame.camera) {
+                        frame.camera.aspect = ffMode ? winAspect : (viewW / viewH);
+                        frame.camera.updateProjectionMatrix();
+                    }
                     // [MODERN_CAMERA] 严禁手动改写投影参数，直接使用原生 Camera 渲染
                     renderer.setScissorTest(true);
                     renderer.render(frame.scene, frame.camera);

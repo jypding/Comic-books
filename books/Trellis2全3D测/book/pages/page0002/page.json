@@ -3,8 +3,8 @@
   "scene": "p.0002.w100h100",
   "title": "Page 3",
   "thumbnail": "thumb.png",
-  "width": 2000,
-  "height": 1872,
+  "width": 1024,
+  "height": 958,
   "camera": {
     "blender_camera_name": "Camera.0002"
   },
