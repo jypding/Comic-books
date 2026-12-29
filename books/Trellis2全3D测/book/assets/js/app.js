@@ -36,6 +36,41 @@
     const videoCache = new Map();
     const textureCache = new Map();
 
+    // 序列帧并发节流：限制在途动画帧数量，把同域连接留给底图/静态人物贴片与 GLB，
+    // 避免动画帧一口气占满浏览器 6 连接，导致首屏静态贴片排队尾部、只剩字幕黑屏。
+    const SEQ_MAX_INFLIGHT = 2;
+    const seqInFlight = { count: 0, queue: [] };
+
+    function loadSeqFrame(p, i) {
+        const url = p.frames[i];
+        p.loader.load(url, (tex) => {
+            tex.colorSpace = THREE.SRGBColorSpace;
+            tex.flipY = p.flipY;
+            textureCache.set(url, tex);
+            p.textures[i] = tex;
+            p.pending.delete(i);
+            if (p.currentFrame === i) {
+                p.materials.forEach(mat => { mat.map = tex; mat.needsUpdate = true; });
+            }
+            seqInFlight.count--;
+            pumpSeqQueue();
+        }, undefined, () => {
+            // 失败兜底：释放名额并放行队列，避免单帧 404/网络错误卡死整段节流
+            p.pending.delete(i);
+            seqInFlight.count--;
+            pumpSeqQueue();
+        });
+    }
+
+    function pumpSeqQueue() {
+        while (seqInFlight.queue.length > 0 && seqInFlight.count < SEQ_MAX_INFLIGHT) {
+            const job = seqInFlight.queue.shift();
+            if (!job || job.p.textures[job.i] || job.p.pending.has(job.i)) continue;
+            seqInFlight.count++;
+            loadSeqFrame(job.p, job.i);
+        }
+    }
+
     const container = document.getElementById('canvas-container');
     const scrollContainer = document.getElementById('vertical-scroll-container');
     const loadingOverlay = document.getElementById('loading-overlay');
@@ -486,21 +521,17 @@
         }
 
         // 按需加载序列帧：切到目标帧而纹理未就绪时拉取；加载完成若仍是当前帧就贴上。
+        // 走全局并发节流：在途帧 ≤ SEQ_MAX_INFLIGHT，超出进队，给静态贴片/GLB 让出连接。
         ensureSeqFrame(p, i) {
             if (i < 0 || i >= p.frames.length) return;
             if (p.textures[i] || p.pending.has(i)) return;
             p.pending.add(i);
-            const url = p.frames[i];
-            p.loader.load(url, (tex) => {
-                tex.colorSpace = THREE.SRGBColorSpace;
-                tex.flipY = p.flipY;
-                textureCache.set(url, tex);
-                p.textures[i] = tex;
-                p.pending.delete(i);
-                if (p.currentFrame === i) {
-                    p.materials.forEach(mat => { mat.map = tex; mat.needsUpdate = true; });
-                }
-            });
+            if (seqInFlight.count >= SEQ_MAX_INFLIGHT) {
+                seqInFlight.queue.push({ p, i });
+                return;
+            }
+            seqInFlight.count++;
+            loadSeqFrame(p, i);
         }
 
         findTargetMeshes(targetName, callback) {
