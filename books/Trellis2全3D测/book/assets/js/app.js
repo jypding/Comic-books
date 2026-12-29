@@ -447,7 +447,10 @@
                 startTime: performance.now(),
                 textures: new Array(frames.length).fill(null),
                 materials: [],
-                meshName: media.mesh_name
+                meshName: media.mesh_name,
+                loader: new THREE.TextureLoader(),
+                pending: new Set(),
+                flipY: false
             };
 
             this.findTargetMeshes(media.mesh_name, (child) => {
@@ -457,40 +460,47 @@
                 });
             });
 
-            // 预加载所有帧到缓存
-            const loader = new THREE.TextureLoader();
-            frames.forEach((url, i) => {
-                if (textureCache.has(url)) {
-                    player.textures[i] = textureCache.get(url);
-                    // 如果是第一帧，立即显示
-                    if (i === 0 && player.currentFrame === -1) {
-                        player.currentFrame = 0;
-                        const tex = player.textures[i];
-                        player.materials.forEach(mat => {
-                            mat.map = tex;
-                            mat.needsUpdate = true;
-                        });
-                    }
-                } else {
-                    loader.load(url, (tex) => {
-                        tex.colorSpace = THREE.SRGBColorSpace;
-                        tex.flipY = false; // 与 glTF UV 匹配
-                        player.textures[i] = tex;
-                        textureCache.set(url, tex);
-                        
-                        // 如果是第一帧且尚未显示，立即显示
-                        if (i === 0 && player.currentFrame === -1) {
-                            player.currentFrame = 0;
-                            player.materials.forEach(mat => {
-                                mat.map = tex;
-                                mat.needsUpdate = true;
-                            });
-                        }
-                    });
-                }
-            });
+            // 懒加载：首屏只拉第 0 帧先出画，其余帧由主循环切到该帧时按需 ensureSeqFrame 拉取，
+            // 避免一上来并发整段（100+ 帧）把底图/主角贴片的连接挤在队列后面。
+            const applyFirst = (tex) => {
+                tex.colorSpace = THREE.SRGBColorSpace;
+                tex.flipY = false;
+                player.textures[0] = tex;
+                textureCache.set(player.frames[0], tex);
+                player.currentFrame = 0;
+                player.materials.forEach(mat => {
+                    mat.map = tex;
+                    mat.needsUpdate = true;
+                });
+            };
+            if (textureCache.has(player.frames[0])) {
+                const cached = textureCache.get(player.frames[0]);
+                player.textures[0] = cached;
+                player.currentFrame = 0;
+                player.materials.forEach(mat => { mat.map = cached; mat.needsUpdate = true; });
+            } else {
+                player.loader.load(player.frames[0], applyFirst);
+            }
 
             this.sequencePlayers.push(player);
+        }
+
+        // 按需加载序列帧：切到目标帧而纹理未就绪时拉取；加载完成若仍是当前帧就贴上。
+        ensureSeqFrame(p, i) {
+            if (i < 0 || i >= p.frames.length) return;
+            if (p.textures[i] || p.pending.has(i)) return;
+            p.pending.add(i);
+            const url = p.frames[i];
+            p.loader.load(url, (tex) => {
+                tex.colorSpace = THREE.SRGBColorSpace;
+                tex.flipY = p.flipY;
+                textureCache.set(url, tex);
+                p.textures[i] = tex;
+                p.pending.delete(i);
+                if (p.currentFrame === i) {
+                    p.materials.forEach(mat => { mat.map = tex; mat.needsUpdate = true; });
+                }
+            });
         }
 
         findTargetMeshes(targetName, callback) {
@@ -670,24 +680,29 @@
                                 currentFrame: -1,
                                 fps: fps,
                                 textures: new Array(frames.length).fill(null),
-                                materials: [sMat]
+                                materials: [sMat],
+                                loader: new THREE.TextureLoader(),
+                                pending: new Set(),
+                                flipY: true
                             };
-                            const seqLoader = new THREE.TextureLoader();
-                            frames.forEach((furl, i) => {
-                                const apply = (tex) => {
-                                    tex.colorSpace = THREE.SRGBColorSpace;
-                                    tex.flipY = true;
-                                    textureCache.set(furl, tex);
-                                    player.textures[i] = tex;
-                                    if (i === 0 && player.currentFrame === -1) {
-                                        player.currentFrame = 0;
-                                        sMat.map = tex;
-                                        sMat.needsUpdate = true;
-                                    }
-                                };
-                                if (textureCache.has(furl)) { apply(textureCache.get(furl)); }
-                                else { seqLoader.load(furl, apply); }
-                            });
+                            const applyFirst = (tex) => {
+                                tex.colorSpace = THREE.SRGBColorSpace;
+                                tex.flipY = true;
+                                textureCache.set(frames[0], tex);
+                                player.textures[0] = tex;
+                                player.currentFrame = 0;
+                                sMat.map = tex;
+                                sMat.needsUpdate = true;
+                            };
+                            if (textureCache.has(frames[0])) {
+                                const cached = textureCache.get(frames[0]);
+                                player.textures[0] = cached;
+                                player.currentFrame = 0;
+                                sMat.map = cached;
+                                sMat.needsUpdate = true;
+                            } else {
+                                player.loader.load(frames[0], applyFirst);
+                            }
                             this.sequencePlayers.push(player);
                             console.log(`[SHADOW_SEQ] layer=${layer.id} follow=${layer.follow || '-'} frames=${frames.length} dir=${dir}`);
                         }
@@ -759,27 +774,29 @@
                                 fps: fps,
                                 startTime: performance.now(),
                                 textures: new Array(frames.length).fill(null),
-                                materials: [pMat]
+                                materials: [pMat],
+                                loader: new THREE.TextureLoader(),
+                                pending: new Set(),
+                                flipY: true
                             };
-                            const seqLoader = new THREE.TextureLoader();
-                            frames.forEach((furl, i) => {
-                                const apply = (tex) => {
-                                    tex.colorSpace = THREE.SRGBColorSpace;
-                                    tex.flipY = true; // 与人物贴片同方向，避免倒挂
-                                    textureCache.set(furl, tex);
-                                    player.textures[i] = tex;
-                                    if (i === 0 && player.currentFrame === -1) {
-                                        player.currentFrame = 0;
-                                        pMat.map = tex;
-                                        pMat.needsUpdate = true;
-                                    }
-                                };
-                                if (textureCache.has(furl)) {
-                                    apply(textureCache.get(furl));
-                                } else {
-                                    seqLoader.load(furl, apply);
-                                }
-                            });
+                            const applyFirst = (tex) => {
+                                tex.colorSpace = THREE.SRGBColorSpace;
+                                tex.flipY = true;
+                                textureCache.set(frames[0], tex);
+                                player.textures[0] = tex;
+                                player.currentFrame = 0;
+                                pMat.map = tex;
+                                pMat.needsUpdate = true;
+                            };
+                            if (textureCache.has(frames[0])) {
+                                const cached = textureCache.get(frames[0]);
+                                player.textures[0] = cached;
+                                player.currentFrame = 0;
+                                pMat.map = cached;
+                                pMat.needsUpdate = true;
+                            } else {
+                                player.loader.load(frames[0], applyFirst);
+                            }
                             this.sequencePlayers.push(player);
                             console.log(`[ANIM_SEQ] layer=${layer.id} frames=${frames.length} fps=${fps} dir=${dir}`);
                         }
@@ -1480,6 +1497,9 @@
                                         mat.map = tex;
                                         mat.needsUpdate = true;
                                     });
+                                } else {
+                                    // 目标帧尚未下载：按需拉取，加载完成前维持当前帧
+                                    frame.ensureSeqFrame(p, frameIndex);
                                 }
                             }
                         });
@@ -1603,6 +1623,9 @@
                                         mat.map = tex;
                                         mat.needsUpdate = true;
                                     });
+                                } else {
+                                    // 目标帧尚未下载：按需拉取，加载完成前维持当前帧
+                                    frame.ensureSeqFrame(p, frameIndex);
                                 }
                             }
                         });
