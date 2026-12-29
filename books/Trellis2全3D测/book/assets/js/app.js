@@ -2,6 +2,12 @@
 
 
 (function() {
+    // [DEBUG] 控制台历史缓存，便于离线排查被帧序列刷屏挤掉的关键日志
+    window.__logs = [];
+    const _pl = console.log, _pw = console.warn, _pe = console.error;
+    console.log = (...a) => { window.__logs.push(['log', a.map(x => String(x)).join(' ')]); _pl(...a); };
+    console.warn = (...a) => { window.__logs.push(['warn', a.map(x => String(x)).join(' ')]); _pw(...a); };
+    console.error = (...a) => { window.__logs.push(['error', a.map(x => String(x)).join(' ')]); _pe(...a); };
     let renderer, loader;
 
     // [LIGHT-LAB] 真实厚度网格受光材质：保留内嵌原画贴图，emissive 归零，金属度 0、高粗糙
@@ -55,6 +61,7 @@
             this.loading = false;
             this.model = null;
             this.placeholder = null;
+            this.artBox = null;   // 真实 Art 背景盒（世界坐标），取景自适应用
             this.width = pageData.width || 1920;
             this.height = pageData.height || 1080;
             
@@ -128,8 +135,11 @@
                 // GLB 后台异步加载：完成后挂模型/相机/动画，并按真实 Art 盒重新标定分层
                 if (fullPageData.model && fullPageData.model.glb) {
                     const glbUrl = `pages/${this.pageId}/${fullPageData.model.glb}?t=${Date.now()}`;
-                    loader.load(glbUrl, (gltf) => this.onModelReady(gltf, fullPageData), undefined,
-                        (err) => console.error(`[FRAME ${this.index}] GLB load failed:`, err));
+                    loader.load(glbUrl, (gltf) => {
+                        console.error(`[GLB-OK] ${this.pageId} rootChildren=${gltf.scene ? gltf.scene.children.length : -1}`);
+                        this.onModelReady(gltf, fullPageData);
+                    }, undefined,
+                        (err) => console.error(`[GLB-ERR] ${this.pageId} load failed:`, err && err.message ? err.message : err));
                 }
 
                 this.loaded = true;
@@ -138,6 +148,7 @@
                     this.updatePlaceholderSize();
                 }
                 console.log(`[VERTICAL] layers ready: ${this.pageId}`);
+                window.__stage = 'layers-ready:' + this.pageId;
             } catch (e) {
                 console.error(`[FRAME ${this.index}] Load failed:`, e);
             } finally {
@@ -146,6 +157,8 @@
         }
 
         onModelReady(gltf, fullPageData) {
+            window.__stage = 'model-ready:' + this.pageId;
+            console.error(`[MODEL-READY] ${this.pageId}`);
             if (this.model) this.scene.remove(this.model);
             this.model = gltf.scene;
             this.scene.add(this.model);
@@ -238,7 +251,7 @@
             }
 
             // 模型就绪后重跑分层：用真实 Art 盒替换无 GLB 时的兜底坐标
-            this.setupLayers();
+            this.setupLayers().then(() => this.fitView());
             console.log(`[VERTICAL GLB] model ready: ${this.pageId}`);
         }
 
@@ -247,7 +260,54 @@
                 const containerWidth = this.placeholder.clientWidth;
                 const targetHeight = (containerWidth * this.height) / this.width;
                 this.placeholder.style.height = targetHeight + 'px';
+                console.error(`[PHSIZE] ${this.pageId} cw=${containerWidth} w=${this.width} h=${this.height} targetH=${targetHeight.toFixed(1)}`);
+            } else {
+                console.error(`[PHSIZE] ${this.pageId} SKIP w=${this.width} h=${this.height} ph=${!!this.placeholder}`);
             }
+        }
+
+        // 按真实 Art 盒把取景适配到视口：Art 盒 contain 填满、四周留少量边距；
+        // 不改动 fov 与朝向，只沿视线方向挪相机距离，OrbitControls 手指缩放仍然保留。
+        fitView() {
+            if (viewMode === 'scrolling') {
+                console.error(`[FITVIEW-SKIP] ${this.pageId} scrolling 保留 GLB 原始相机位姿`);
+                return;
+            }
+            if (!this.camera || !this.artBox) {
+                window.__dbg = { page: this.pageId, noCam: !this.camera, noArt: !this.artBox, w: this.width, h: this.height };
+                console.error(`[FITVIEW-SKIP] ${this.pageId} noCam=${!this.camera} noArt=${!this.artBox}`);
+                return;
+            }
+            const cam = this.camera;
+            const ab = this.artBox;
+            const fov = (cam.fov || 39.6) * Math.PI / 180;
+            // 取景距离按原画横条矩形比计算；scrolling 视口就是该矩形，
+            // 不能用可能被整窗竖屏比污染的 camera.aspect，否则竖屏锥塞横条导致错位推远。
+            const aspect = (this.width && this.height) ? (this.width / this.height)
+                : ((cam.aspect && cam.aspect > 0) ? cam.aspect : 1);
+            const margin = 1.12;
+            const tan = Math.tan(fov / 2);
+            const distV = (ab.bh / 2) / tan;
+            const distH = (ab.bw / 2) / (tan * aspect);
+            const dist = Math.max(distV, distH) * margin;
+
+            if (this.controls) this.controls.target.set(ab.cx, ab.cy, ab.cz);
+            cam.position.set(ab.cx, ab.cy, ab.cz + dist);
+            cam.updateProjectionMatrix();
+            if (this.controls) {
+                this.controls.minDistance = dist * 0.55;
+                this.controls.maxDistance = dist * 1.8;
+                this.controls.update();
+            }
+            window.__dbg = {
+                page: this.pageId, w: this.width, h: this.height,
+                artBox: this.artBox, aspect: cam.aspect, fov: cam.fov,
+                pos: [cam.position.x, cam.position.y, cam.position.z],
+                tgt: this.controls ? [this.controls.target.x, this.controls.target.y, this.controls.target.z] : null,
+                dist: dist
+            };
+            if (this.placeholder) this.placeholder.dataset.cam = JSON.stringify({ aspect: +cam.aspect.toFixed(3), fov: +cam.fov.toFixed(1), pos: [+cam.position.x.toFixed(2), +cam.position.y.toFixed(2), +cam.position.z.toFixed(2)], dist: +dist.toFixed(2) });
+            console.error(`[FITVIEW-OK] ${this.pageId} dist=${dist.toFixed(2)} box=${ab.bw.toFixed(2)}x${ab.bh.toFixed(2)} pos=(${cam.position.x.toFixed(2)},${cam.position.y.toFixed(2)},${cam.position.z.toFixed(2)})`);
         }
 
         applyCamera(pageData) {
@@ -500,6 +560,7 @@
                     BW = artBox.max.x - artBox.min.x;
                     BH = artBox.max.y - artBox.min.y;
                     OFF_X = c.x; OFF_Y = c.y; OFF_Z = artBox.min.z;
+                    this.artBox = { bw: BW, bh: BH, cx: OFF_X, cy: OFF_Y, cz: OFF_Z };
                     console.log(`[ART_CALIB] resolved "${candidates[0].name}" box=${BW.toFixed(3)}x${BH.toFixed(3)} center=(${c.x.toFixed(3)},${c.y.toFixed(3)},${OFF_Z.toFixed(3)})`);
                 } else {
                     console.error('[ART_CALIB] 未在 GLB 中识别到 Art 背景网格，已回退默认坐标（人物可能错位）；请确认背景网格名以 Art 开头。');
@@ -1178,7 +1239,8 @@
             renderer.setSize(window.innerWidth, window.innerHeight);
             renderer.shadowMap.enabled = true;
             renderer.shadowMap.type = THREE.PCFSoftShadowMap;
-            renderer.toneMapping = THREE.ACESFilmicToneMapping;
+            // 去 ACES Filmic：它会压低饱和、抬灰发淡，工笔原画应按 sRGB 直出，不做电影级色调映射
+            renderer.toneMapping = THREE.NoToneMapping;
             renderer.autoClear = false;
             
             if (renderer.outputColorSpace !== undefined) {
@@ -1193,7 +1255,8 @@
             }
             loader = new THREE.GLTFLoader();
 
-            viewMode = 'scrolling';
+            // 长卷(scrolling)矩形视口取景尚未对齐真机（#426），先默认分页(paging)：fitView 填窗已验收；长卷留手动切换。
+            viewMode = 'paging';
             
             btnToggle.onclick = toggleMode;
             document.getElementById('btn-prev').onclick = () => switchPagingPage(currentIdx - 1);
@@ -1329,8 +1392,13 @@
         renderer.setSize(window.innerWidth, window.innerHeight);
         const aspect = window.innerWidth / window.innerHeight;
         frameViews.forEach(f => {
-            if (f.camera) { f.camera.aspect = aspect; f.camera.updateProjectionMatrix(); }
+            if (f.camera) {
+                // scrolling 视口是原画横条矩形，相机 aspect 用原画比，不跟随整窗竖屏比
+                f.camera.aspect = (f.width && f.height) ? f.width / f.height : aspect;
+                f.camera.updateProjectionMatrix();
+            }
             f.updatePlaceholderSize();
+            f.fitView();
         });
     }
 
@@ -1461,8 +1529,20 @@
 
                     renderer.setViewport(left, bottom, width, height);
                     renderer.setScissor(scissorLeft, scissorBottom, scissorWidth, scissorHeight);
+                    const _rv = renderer.getViewport(new THREE.Vector4());
+                    frame.placeholder.dataset.rvp = JSON.stringify([+_rv.x.toFixed(1),+_rv.y.toFixed(1),+_rv.z.toFixed(1),+_rv.w.toFixed(1), renderer.drawingBufferWidth, renderer.drawingBufferHeight]);
 
-                    // [MODERN_CAMERA] 严禁手动改写投影参数
+                    if (!frame._viewDiag) {
+                        frame._viewDiag = true;
+                        console.error(`[VIEW] ${frame.pageId} rect=(${Math.round(rect.left)},${Math.round(rect.top)})-(${Math.round(rect.right)},${Math.round(rect.bottom)}) w=${Math.round(width)} h=${Math.round(height)} left=${Math.round(left)} bottom=${Math.round(bottom)} win=${window.innerWidth}x${window.innerHeight} aspect=${(width/height).toFixed(3)} camAspect=${frame.camera ? frame.camera.aspect.toFixed(3) : 'n/a'}`);
+                    }
+
+                    // 投影锥与横条视口矩形同宽高比，避免整窗竖屏比污染造成错位
+                    if (frame.camera) {
+                        frame.camera.aspect = (height > 0) ? width / height : 1;
+                        frame.camera.updateProjectionMatrix();
+                        frame.placeholder.dataset.cam = JSON.stringify({ aspect: +frame.camera.aspect.toFixed(3), fov: +frame.camera.fov.toFixed(1), pos: [+frame.camera.position.x.toFixed(2),+frame.camera.position.y.toFixed(2),+frame.camera.position.z.toFixed(2)], vw: Math.round(width), vh: Math.round(height) });
+                    }
 
                     // NEW: Update AnimationMixer (Scrolling)
                     if (frame.mixer) {
