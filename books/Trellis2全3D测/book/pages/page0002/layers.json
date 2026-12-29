@@ -6,7 +6,7 @@
     {
       "id": "bg",
       "type": "background",
-      "src": "layers/bg.png",
+      "src": "layers/bg.webp",
       "z": -0.8,
       "bbox": null,
       "offset": {
@@ -20,7 +20,7 @@
     {
       "id": "branch_l",
       "type": "foliage",
-      "src": "layers/branch_l.png",
+      "src": "layers/branch_l.webp",
       "z": 0.15,
       "bbox": null,
       "amp": 0.085,
@@ -32,7 +32,7 @@
     {
       "id": "branch_r",
       "type": "foliage",
-      "src": "layers/branch_r.png",
+      "src": "layers/branch_r.webp",
       "z": 0.15,
       "bbox": null,
       "amp": 0.06,
@@ -45,7 +45,7 @@
       "id": "elder3",
       "type": "midground",
       "visible": true,
-      "src": "layers/full_elder3.png",
+      "src": "layers/full_elder3.webp",
       "z": -0.4,
       "bbox": [
         821,
@@ -61,7 +61,7 @@
       "id": "man",
       "type": "midground",
       "visible": true,
-      "src": "layers/full_man.png",
+      "src": "layers/full_man.webp",
       "z": -0.05,
       "bbox": [
         436,
@@ -109,7 +109,7 @@
     {
       "id": "duo_handover",
       "type": "foreground",
-      "src": "layers/duo_handover_duo.png",
+      "src": "layers/duo_handover_duo.webp",
       "z": 0.35,
       "bbox": [
         46,
@@ -123,7 +123,7 @@
         "frames": 154,
         "fps": 24,
         "prefix": "frame_",
-        "ext": "png"
+        "ext": "webp"
       },
       "visible": true,
       "note": "双人递接 154 帧 RGBA 序列；女子+elder4 由本帧序列驱动，GLB 静态网格在前端隐藏避免叠影"

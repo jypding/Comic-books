@@ -6,7 +6,7 @@
     {
       "id": "bg",
       "type": "background",
-      "src": "layers/bg.png",
+      "src": "layers/bg.webp",
       "z": -0.8,
       "bbox": null,
       "offset": {
@@ -21,9 +21,14 @@
       "id": "spy",
       "type": "midground",
       "visible": true,
-      "src": "layers/spy.png",
+      "src": "layers/spy.webp",
       "z": -0.2,
-      "bbox": [0, 290, 185, 800],
+      "bbox": [
+        0,
+        290,
+        185,
+        800
+      ],
       "shadowOpacity": 0.15,
       "shadowScale": 0.6,
       "peek": {
@@ -44,7 +49,7 @@
         "frames": 107,
         "fps": 24,
         "prefix": "frame_",
-        "ext": "png",
+        "ext": "webp",
         "loop": false
       },
       "note": "双人落地接触影序列：整幅 RGBA 柔边团，帧号 follow duo 跟随；离线 v6 方向拖影，验收中可撤层"
@@ -53,17 +58,22 @@
       "id": "duo",
       "type": "foreground",
       "visible": true,
-      "src": "layers/duo.png",
+      "src": "layers/duo.webp",
       "z": 0.35,
-      "bbox": [390, 185, 1125, 850],
-      "shadowOpacity": 0.30,
+      "bbox": [
+        390,
+        185,
+        1125,
+        850
+      ],
+      "shadowOpacity": 0.3,
       "shadowScale": 1.35,
       "anim": {
         "dir": "anim/duo_seq_lit_v2",
         "frames": 107,
         "fps": 24,
         "prefix": "frame_",
-        "ext": "png",
+        "ext": "webp",
         "loop": false
       },
       "note": "老者探身回带+女子侧身抱盘后缩 107 帧双人整幅 RGBA 伪光照序列(duo_seq_lit)；播完停末帧不回绕，覆盖到配音结束"

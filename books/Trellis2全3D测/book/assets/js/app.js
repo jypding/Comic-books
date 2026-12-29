@@ -467,6 +467,7 @@
             this.width = imgW;
             this.height = imgH;
             if (this.camera) { this.camera.aspect = imgW / imgH; this.camera.updateProjectionMatrix(); }
+            this.updatePlaceholderSize();
             // 标定基准：以 GLB 内 Art 背景平面的世界盒为准（与 GLB 相机同一坐标系），
             // 分层平面挂到该盒上，避免自定 8 单位坐标系导致人物相对原画门/台阶错位、落地偏移。
             // 真实 Art 盒是唯一空间基准；旧的 8×6.16 仅作识别失败时的兜底，失败必须显式告警。
@@ -563,7 +564,7 @@
                 const isGlbActor = layer.visible === false && isPerson && (layer.shadowOpacity || 0) > 0;
                 if (layer.visible === false && !isGlbActor && type !== 'shadow') return;
                 if (!src && !isGlbActor && type !== 'shadow') return;
-                const url = `pages/${this.pageId}/${src}?v=74`;
+                const url = `pages/${this.pageId}/${src}?v=75`;
                 // [SHADOW_SEQ] 贴身影序列层：整幅透明平面，帧号跟随绑定的人物序列（follow），不建椭圆兜底大圈影
                 if (type === 'shadow') {
                     if (layer.visible === false) return;
@@ -584,7 +585,7 @@
                             const ext = anim.ext || 'png';
                             const frames = [];
                             for (let fi = 0; fi < Number(anim.frames); fi++) {
-                                frames.push(`pages/${this.pageId}/${dir}/${prefix}${String(fi).padStart(3, '0')}.${ext}?v=74`);
+                                frames.push(`pages/${this.pageId}/${dir}/${prefix}${String(fi).padStart(3, '0')}.${ext}?v=75`);
                             }
                             const player = {
                                 follow: layer.follow || null,
@@ -673,7 +674,7 @@
                             const ext = anim.ext || 'png';
                             const frames = [];
                             for (let fi = 0; fi < Number(anim.frames); fi++) {
-                                frames.push(`pages/${this.pageId}/${dir}/${prefix}${String(fi).padStart(3, '0')}.${ext}?v=74`);
+                                frames.push(`pages/${this.pageId}/${dir}/${prefix}${String(fi).padStart(3, '0')}.${ext}?v=75`);
                             }
                             const player = {
                                 layerId: layer.id,
@@ -1186,7 +1187,7 @@
             }
             loader = new THREE.GLTFLoader();
 
-            viewMode = window.innerWidth < 768 ? 'scrolling' : 'paging';
+            viewMode = 'scrolling';
             
             btnToggle.onclick = toggleMode;
             document.getElementById('btn-prev').onclick = () => switchPagingPage(currentIdx - 1);
@@ -1313,10 +1314,9 @@
             scrollContainer.appendChild(placeholder);
             frame.placeholder = placeholder;
             frame.initControls(placeholder);
-            // 5.2 FIX: Proactively trigger load for vertical mode
             console.log(`[VERTICAL] Creating FrameView ${i}: ${frame.pageId}`);
-            frame.load(); 
         });
+        // 按需加载由渲染循环视口 culling 兜底：placeholder 进入视口后再 frame.load()（见 animate 段）
     }
 
     function onWindowResize() {

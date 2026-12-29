@@ -50,7 +50,15 @@ books/Trellis2全3D测/book/pages/page0000/anim/seq/
 books/Trellis2全3D测/book/pages/page0002/anim/duo_handover/
 books/Trellis2全3D测/book/pages/page0002/anim/duo_handover_safe/
 books/Trellis2全3D测/book/pages/page0002/anim/woman/
+books/Trellis2全3D测/book/pages/page0002/anim/duo_25d/
 books/Trellis2全3D测/book/pages/page0004/anim/duo_handover_duo/
 books/Trellis2全3D测/book/pages/page0001/
 books/Trellis2全3D测/book/pages/page0003/
 books/Trellis2全3D测/book/pages/page0002/assets/video/
+
+# 已转 WebP 的旧 PNG 留底不进仓库（同名 webp 保留；仅保留 p0002 三个 hidden 回退贴片）
+books/Trellis2全3D测/book/pages/*/anim/*/*.png
+books/Trellis2全3D测/book/pages/*/layers/*.png
+!books/Trellis2全3D测/book/pages/page0002/layers/full_woman.png
+!books/Trellis2全3D测/book/pages/page0002/layers/full_elder4.png
+!books/Trellis2全3D测/book/pages/page0002/layers/duo_25d.png
