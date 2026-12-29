@@ -62,6 +62,7 @@
             this.model = null;
             this.placeholder = null;
             this.artBox = null;   // 真实 Art 背景盒（世界坐标），取景自适应用
+            this.layoutBox = null; // 分层标定盒（GLB 未就绪时用兜底坐标，取景兜底用）
             this.width = pageData.width || 1920;
             this.height = pageData.height || 1080;
             
@@ -131,6 +132,8 @@
 
                 // [B2_25D] 先挂 2.5D 分层（背景/贴片/帧序列），不等 GLB 大块；公网慢时先出原画分层，避免长时间黑屏
                 await this.setupLayers();
+                // 分层兜底盒就位后立即取景：GLB 未就绪时先按兜底画幅把平面填满，避免初始相机原点近距局部放大成特写
+                this.fitView();
 
                 // GLB 后台异步加载：完成后挂模型/相机/动画，并按真实 Art 盒重新标定分层
                 if (fullPageData.model && fullPageData.model.glb) {
@@ -273,13 +276,18 @@
                 console.error(`[FITVIEW-SKIP] ${this.pageId} scrolling 保留 GLB 原始相机位姿`);
                 return;
             }
-            if (!this.camera || !this.artBox) {
-                window.__dbg = { page: this.pageId, noCam: !this.camera, noArt: !this.artBox, w: this.width, h: this.height };
-                console.error(`[FITVIEW-SKIP] ${this.pageId} noCam=${!this.camera} noArt=${!this.artBox}`);
+            if (!this.camera) {
+                window.__dbg = { page: this.pageId, noCam: true, w: this.width, h: this.height };
+                console.error(`[FITVIEW-SKIP] ${this.pageId} noCam`);
+                return;
+            }
+            const ab = this.artBox || this.layoutBox;
+            if (!ab) {
+                window.__dbg = { page: this.pageId, noArt: !this.artBox, noLayout: !this.layoutBox, w: this.width, h: this.height };
+                console.error(`[FITVIEW-SKIP] ${this.pageId} noArtBox`);
                 return;
             }
             const cam = this.camera;
-            const ab = this.artBox;
             const fov = (cam.fov || 39.6) * Math.PI / 180;
             // 取景距离按原画横条矩形比计算；scrolling 视口就是该矩形，
             // 不能用可能被整窗竖屏比污染的 camera.aspect，否则竖屏锥塞横条导致错位推远。
@@ -568,6 +576,7 @@
             } else {
                 console.error('[ART_CALIB] GLB model 未加载，分层坐标回退默认值。');
             }
+            this.layoutBox = { bw: BW, bh: BH, cx: OFF_X, cy: OFF_Y, cz: OFF_Z };
             const px = (v) => OFF_X + (v / imgW - 0.5) * BW;
             const py = (v) => OFF_Y + (0.5 - v / imgH) * BH;
             const bgZ0 = layerData.bgZ == null ? -0.8 : layerData.bgZ;
