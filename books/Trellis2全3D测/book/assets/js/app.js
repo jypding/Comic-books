@@ -122,118 +122,124 @@
                 // load() 异步拿到 dialogue 后，若为本帧则重绘气泡条（修复换页先渲染、旁白丢失）
                 try { if (typeof refreshBubblesForCurrentPage === 'function' && frameViews[currentIdx] === this) refreshBubblesForCurrentPage(); } catch (e) {}
 
+                // [B2_25D] 先挂 2.5D 分层（背景/贴片/帧序列），不等 GLB 大块；公网慢时先出原画分层，避免长时间黑屏
+                await this.setupLayers();
+
+                // GLB 后台异步加载：完成后挂模型/相机/动画，并按真实 Art 盒重新标定分层
                 if (fullPageData.model && fullPageData.model.glb) {
                     const glbUrl = `pages/${this.pageId}/${fullPageData.model.glb}?t=${Date.now()}`;
-                    const gltf = await new Promise((resolve, reject) => {
-                        loader.load(glbUrl, resolve, undefined, reject);
-                    });
-                    if (this.model) this.scene.remove(this.model);
-                    this.model = gltf.scene;
-                    this.scene.add(this.model);
-
-                    // 纯 GLB 页：隐藏画框/色板/多语言文字/转盘等后台参考物，保留 Art 主画面。
-                    // 原生 Wordballoon/Lettering 对话泡由前端自绘 actor 接管显隐，这里先整体隐藏，避免残留小泡叠在人物胸前。
-                    this.model.traverse((child) => {
-                        const n = child.name || '';
-                        if (/^(Wordballoon|Lettering)/.test(n)) { child.visible = false; return; }
-                        if (!child.isMesh) return;
-                        if (/^(Border|Materials|Letters_|Turntable)/.test(n)) child.visible = false;
-                    });
-
-                    // 1. 优先绑定相机实例
-                    this.applyCamera(fullPageData);
-
-                    // 2. 诊断相机绑定状态
-                    if (this.camera) {
-                        const cp = this.camera.position;
-                        const cq = this.camera.quaternion;
-                        console.log(`[CAMERA_AUDIT]`);
-                        console.log(`  page=${this.pageId}`);
-                        console.log(`  blenderName=${fullPageData.camera ? fullPageData.camera.blender_camera_name : 'N/A'}`);
-                        console.log(`  actualName=${this.camera.name}`);
-                        console.log(`  uuid=${this.camera.uuid}`);
-                        console.log(`  parent=${this.camera.parent ? this.camera.parent.name : 'null'}`);
-                        console.log(`  isCamera=true`);
-                        console.log(`  cameraPosition=${cp.x.toFixed(4)},${cp.y.toFixed(4)},${cp.z.toFixed(4)}`);
-                        console.log(`  cameraQuaternion=${cq.x.toFixed(4)},${cq.y.toFixed(4)},${cq.z.toFixed(4)},${cq.w.toFixed(4)}`);
-                    }
-
-                    // 3. 诊断控制器状态
-                    if (this.controls) {
-                        console.log(`[CONTROLS_AUDIT]`);
-                        console.log(`  page=${this.pageId}`);
-                        console.log(`  controlsObjectName=${this.controls.object ? this.controls.object.name : 'null'}`);
-                        console.log(`  controlsObjectUUID=${this.controls.object ? this.controls.object.uuid : 'null'}`);
-                        console.log(`  cameraName=${this.camera.name}`);
-                        console.log(`  sameReference=${this.controls.object === this.camera}`);
-                    }
-
-                    // 4. 播放 GLB 动画，但剔除直接驱动相机节点的位姿轨（旧 3D 场景遗留的相机推拉/缩放 K 帧），
-                    //    避免画面反复自动放大缩小；转盘/几何自转轨保留播放。
-                    if (gltf.animations && gltf.animations.length > 0) {
-                        this.mixer = new THREE.AnimationMixer(this.model);
-
-                        gltf.animations.forEach(clip => {
-                            const keptTracks = [];
-                            const cameraTracks = [];
-                            clip.tracks.forEach(track => {
-                                const targetName = track.name.split('.')[0];
-                                const targetObject = this.model.getObjectByName(targetName);
-                                const isCamera = !!(targetObject && targetObject.isCamera);
-                                if (isCamera) {
-                                    cameraTracks.push(track.name);
-                                } else {
-                                    keptTracks.push(track);
-                                }
-                            });
-
-                            if (cameraTracks.length > 0) {
-                                console.log(`[CAMERA_ANIM_SKIP] page=${this.pageId} clip=${clip.name} 跳过相机轨: ${cameraTracks.join(', ')}`);
-                            }
-
-                            if (keptTracks.length === 0) {
-                                console.log(`[ANIM_NONE] page=${this.pageId} clip=${clip.name} 无保留轨，不播放`);
-                                return;
-                            }
-
-                            const playClip = keptTracks.length === clip.tracks.length
-                                ? clip
-                                : new THREE.AnimationClip(clip.name, clip.duration, keptTracks);
-                            const action = this.mixer.clipAction(playClip);
-                            action.play();
-                            console.log(`[ANIM_PLAY] page=${this.pageId} clip=${playClip.name} kept=${keptTracks.length}/${clip.tracks.length}`);
-                        });
-                    }
-                    
-                    // NEW: Video Media Layer Support
-                    if (fullPageData.media && Array.isArray(fullPageData.media)) {
-                        console.log(`[MEDIA-CHECK] ${this.pageId} total media:`, fullPageData.media.length);
-                        fullPageData.media.forEach((m, i) => {
-                            console.log(`[MEDIA-CHECK] ${this.pageId} item ${i}: mesh=${m.mesh_name}, type=${m.type}`);
-                            if (m.type === 'sequence') {
-                                console.log("[SEQ] DISCOVERED", m);
-                                this.setupSequence(m);
-                            } else {
-                                this.setupVideo(m);
-                            }
-                        });
-                    }
-
-                    this.loaded = true;
-                    if (this.placeholder) {
-                        this.placeholder.classList.add('active');
-                        this.updatePlaceholderSize();
-                    }
-                    console.log(`[VERTICAL GLB] Loaded: ${this.pageId}`);
+                    loader.load(glbUrl, (gltf) => this.onModelReady(gltf, fullPageData), undefined,
+                        (err) => console.error(`[FRAME ${this.index}] GLB load failed:`, err));
                 }
 
-                // [B2_25D] 装配 2.5D 分层层；无 layers.json 时纯 GLB 回退
-                await this.setupLayers();
+                this.loaded = true;
+                if (this.placeholder) {
+                    this.placeholder.classList.add('active');
+                    this.updatePlaceholderSize();
+                }
+                console.log(`[VERTICAL] layers ready: ${this.pageId}`);
             } catch (e) {
                 console.error(`[FRAME ${this.index}] Load failed:`, e);
             } finally {
                 this.loading = false;
             }
+        }
+
+        onModelReady(gltf, fullPageData) {
+            if (this.model) this.scene.remove(this.model);
+            this.model = gltf.scene;
+            this.scene.add(this.model);
+
+            // 纯 GLB 页：隐藏画框/色板/多语言文字/转盘等后台参考物，保留 Art 主画面。
+            this.model.traverse((child) => {
+                const n = child.name || '';
+                if (/^(Wordballoon|Lettering)/.test(n)) { child.visible = false; return; }
+                if (!child.isMesh) return;
+                if (/^(Border|Materials|Letters_|Turntable)/.test(n)) child.visible = false;
+            });
+
+            // 1. 优先绑定相机实例
+            this.applyCamera(fullPageData);
+
+            // 2. 诊断相机绑定状态
+            if (this.camera) {
+                const cp = this.camera.position;
+                const cq = this.camera.quaternion;
+                console.log(`[CAMERA_AUDIT]`);
+                console.log(`  page=${this.pageId}`);
+                console.log(`  blenderName=${fullPageData.camera ? fullPageData.camera.blender_camera_name : 'N/A'}`);
+                console.log(`  actualName=${this.camera.name}`);
+                console.log(`  uuid=${this.camera.uuid}`);
+                console.log(`  parent=${this.camera.parent ? this.camera.parent.name : 'null'}`);
+                console.log(`  isCamera=true`);
+                console.log(`  cameraPosition=${cp.x.toFixed(4)},${cp.y.toFixed(4)},${cp.z.toFixed(4)}`);
+                console.log(`  cameraQuaternion=${cq.x.toFixed(4)},${cq.y.toFixed(4)},${cq.z.toFixed(4)},${cq.w.toFixed(4)}`);
+            }
+
+            // 3. 诊断控制器状态
+            if (this.controls) {
+                console.log(`[CONTROLS_AUDIT]`);
+                console.log(`  page=${this.pageId}`);
+                console.log(`  controlsObjectName=${this.controls.object ? this.controls.object.name : 'null'}`);
+                console.log(`  controlsObjectUUID=${this.controls.object ? this.controls.object.uuid : 'null'}`);
+                console.log(`  cameraName=${this.camera.name}`);
+                console.log(`  sameReference=${this.controls.object === this.camera}`);
+            }
+
+            // 4. 播放 GLB 动画，但剔除直接驱动相机节点的位姿轨（旧 3D 场景遗留的相机推拉/缩放 K 帧），
+            //    避免画面反复自动放大缩小；转盘/几何自转轨保留播放。
+            if (gltf.animations && gltf.animations.length > 0) {
+                this.mixer = new THREE.AnimationMixer(this.model);
+
+                gltf.animations.forEach(clip => {
+                    const keptTracks = [];
+                    const cameraTracks = [];
+                    clip.tracks.forEach(track => {
+                        const targetName = track.name.split('.')[0];
+                        const targetObject = this.model.getObjectByName(targetName);
+                        const isCamera = !!(targetObject && targetObject.isCamera);
+                        if (isCamera) {
+                            cameraTracks.push(track.name);
+                        } else {
+                            keptTracks.push(track);
+                        }
+                    });
+
+                    if (cameraTracks.length > 0) {
+                        console.log(`[CAMERA_ANIM_SKIP] page=${this.pageId} clip=${clip.name} 跳过相机轨: ${cameraTracks.join(', ')}`);
+                    }
+
+                    if (keptTracks.length === 0) {
+                        console.log(`[ANIM_NONE] page=${this.pageId} clip=${clip.name} 无保留轨，不播放`);
+                        return;
+                    }
+
+                    const playClip = keptTracks.length === clip.tracks.length
+                        ? clip
+                        : new THREE.AnimationClip(clip.name, clip.duration, keptTracks);
+                    const action = this.mixer.clipAction(playClip);
+                    action.play();
+                    console.log(`[ANIM_PLAY] page=${this.pageId} clip=${playClip.name} kept=${keptTracks.length}/${clip.tracks.length}`);
+                });
+            }
+
+            // Video Media Layer Support
+            if (fullPageData.media && Array.isArray(fullPageData.media)) {
+                console.log(`[MEDIA-CHECK] ${this.pageId} total media:`, fullPageData.media.length);
+                fullPageData.media.forEach((m, i) => {
+                    console.log(`[MEDIA-CHECK] ${this.pageId} item ${i}: mesh=${m.mesh_name}, type=${m.type}`);
+                    if (m.type === 'sequence') {
+                        console.log("[SEQ] DISCOVERED", m);
+                        this.setupSequence(m);
+                    } else {
+                        this.setupVideo(m);
+                    }
+                });
+            }
+
+            // 模型就绪后重跑分层：用真实 Art 盒替换无 GLB 时的兜底坐标
+            this.setupLayers();
+            console.log(`[VERTICAL GLB] model ready: ${this.pageId}`);
         }
 
         updatePlaceholderSize() {
