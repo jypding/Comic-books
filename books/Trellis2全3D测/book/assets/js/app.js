@@ -165,6 +165,14 @@
                 // load() 异步拿到 dialogue 后，若为本帧则重绘气泡条（修复换页先渲染、旁白丢失）
                 try { if (typeof refreshBubblesForCurrentPage === 'function' && frameViews[currentIdx] === this) refreshBubblesForCurrentPage(); } catch (e) {}
 
+                // [FULLFRAME] 整幅合成视频模式：单段整幅 mp4 铺满，跳过 GLB 与分层贴片/序列/影子
+                if (fullPageData.fullframe && fullPageData.fullframe.mp4) {
+                    this.setupFullFrame(fullPageData.fullframe);
+                    this.loaded = true;
+                    if (this.placeholder) { this.placeholder.classList.add('active'); this.updatePlaceholderSize(); }
+                    return;
+                }
+
                 // [B2_25D] 先挂 2.5D 分层（背景/贴片/帧序列），不等 GLB 大块；公网慢时先出原画分层，避免长时间黑屏
                 await this.setupLayers();
                 // 分层兜底盒就位后立即取景：GLB 未就绪时先按兜底画幅把平面填满，避免初始相机原点近距局部放大成特写
@@ -302,6 +310,81 @@
             } else {
                 console.error(`[PHSIZE] ${this.pageId} SKIP w=${this.width} h=${this.height} ph=${!!this.placeholder}`);
             }
+        }
+
+        // [FULLFRAME] 整幅合成视频：单层整幅 mp4 平面铺满整幕，不挂 GLB/分层/序列
+        setupFullFrame(ff) {
+            const url = `pages/${this.pageId}/${ff.mp4}?t=${Date.now()}`;
+            let video = videoCache.get(url);
+            if (!video) {
+                video = document.createElement('video');
+                video.src = url;
+                video.loop = ff.loop !== false;
+                video.muted = true;
+                video.autoplay = true;
+                video.playsInline = true;
+                video.crossOrigin = 'anonymous';
+                video.style.display = 'none';
+                document.body.appendChild(video);
+                videoCache.set(url, video);
+            }
+            const tex = new THREE.VideoTexture(video);
+            tex.colorSpace = THREE.SRGBColorSpace;
+            tex.flipY = true;
+            tex.minFilter = THREE.LinearFilter;
+            tex.magFilter = THREE.LinearFilter;
+
+            if (!this.layerGroup) {
+                this.layerGroup = new THREE.Group();
+                this.scene.add(this.layerGroup);
+            }
+            if (!this.videoMaterials) this.videoMaterials = [];
+
+            const imgW = this.width || 1600;
+            const imgH = this.height || 1568;
+            const BW = 8;
+            const BH = 8 * imgH / imgW;
+            const geo = new THREE.PlaneGeometry(BW, BH);
+            const mat = new THREE.MeshBasicMaterial({
+                map: tex,
+                transparent: false,
+                side: THREE.DoubleSide,
+                depthWrite: false
+            });
+            const mesh = new THREE.Mesh(geo, mat);
+            mesh.position.set(0, 0, -0.8);
+            mesh.name = 'FullFrameVideo';
+            this.layerGroup.add(mesh);
+            this.layerMeshes.push({ mesh: mesh, layer: {} });
+            this.videoMaterials.push(mat);
+            this.fullFrameMesh = mesh;
+
+            if (this.camera) {
+                this.camera.position.set(0, 0, 8);
+                this.camera.lookAt(0, 0, 0);
+            }
+            this.fitFullFrame();
+            video.play().catch(() => {
+                const resume = () => video.play();
+                window.addEventListener('click', resume, { once: true });
+                window.addEventListener('touchstart', resume, { once: true });
+            });
+            console.log(`[FULLFRAME] ${this.pageId} -> ${url}`);
+        }
+
+        // [FULLFRAME] 整幅平面 cover 等比放大铺满视口（超出裁切，不变形不留黑边）
+        fitFullFrame() {
+            const m = this.fullFrameMesh;
+            if (!m || !this.camera) return;
+            const aspect = window.innerWidth / window.innerHeight;
+            const fov = this.camera.fov || 45;
+            const d = 8 - (-0.8);
+            const hh = Math.tan(fov * Math.PI / 360) * d;
+            const hw = hh * aspect;
+            const BW = 8;
+            const BH = m.geometry.parameters.height;
+            const s = Math.max(hw / (BW / 2), hh / (BH / 2));
+            m.scale.set(s, s, 1);
         }
 
         // 按真实 Art 盒把取景适配到视口：Art 盒 contain 填满、四周留少量边距；
@@ -1455,6 +1538,7 @@
                 f.camera.updateProjectionMatrix();
             }
             f.updatePlaceholderSize();
+            if (typeof f.fitFullFrame === 'function') f.fitFullFrame();
             f.fitView();
         });
     }

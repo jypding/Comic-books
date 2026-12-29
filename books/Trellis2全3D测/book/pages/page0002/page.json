@@ -3,8 +3,8 @@
   "scene": "p.0002.w100h100",
   "title": "Page 3",
   "thumbnail": "thumb.png",
-  "width": 1024,
-  "height": 1024,
+  "width": 2000,
+  "height": 1872,
   "camera": {
     "blender_camera_name": "Camera.0002"
   },
@@ -18,6 +18,10 @@
     "active_actions": [
       "2图像动作"
     ]
+  },
+  "fullframe": {
+    "mp4": "anim/fullframe/fullframe.mp4",
+    "loop": true
   },
   "model": {
     "glb": "scene.glb",
