@@ -31,6 +31,20 @@
     let currentIdx = 0;
     let viewMode = 'paging'; // 'paging' or 'scrolling'
     let coverDismissed = false;
+
+    // 底部台词栏 + 按钮行在竖屏/横屏占用的高度（px）；整幅视频取景在其上方可用区内，画面主体不被底栏压住
+    const BOTTOM_RESERVE = 156;
+    // 整幅路线：画布可用区尺寸（扣除底部台词/按钮栏），取景与相机 aspect 都按它算，不用整窗
+    function usableRect() {
+        const w = window.innerWidth;
+        const h = Math.max(240, window.innerHeight - BOTTOM_RESERVE);
+        return { w, h, aspect: w / h };
+    }
+    // 窄屏触屏（手机/平板）：锁定分页模式，隐藏长卷切换按钮；桌面鼠标(pointer:fine)窄窗不误判
+    function isCoarseMobile() {
+        const coarse = !!(window.matchMedia && window.matchMedia('(pointer:coarse)').matches);
+        return coarse && window.innerWidth < 768;
+    }
     
     // 5.2 FIX: 视频/图片纹理缓存，防止内存泄漏和重复加载
     const videoCache = new Map();
@@ -364,10 +378,12 @@
             if (this.camera) {
                 this.camera.position.set(0, 0, 8);
                 this.camera.lookAt(0, 0, 0);
-                // 整幅模式相机投影按视口比例，避免视频自身比例导致两侧黑边
-                this.camera.aspect = window.innerWidth / window.innerHeight;
+                // 整幅模式相机投影按可用区比例（扣除底部台词栏），避免画面被底栏压住
+                this.camera.aspect = usableRect().aspect;
                 this.camera.updateProjectionMatrix();
             }
+            // 整幅单层平面：禁用手势缩放与环视，画面大小固定，不靠手捏放大
+            if (this.controls) { this.controls.enableZoom = false; this.controls.enableRotate = false; }
             this.fitFullFrame();
             if (frameViews[currentIdx] === this) {
                 video.play().catch(() => {
@@ -382,18 +398,18 @@
             console.log(`[FULLFRAME] ${this.pageId} -> ${url}`);
         }
 
-        // [FULLFRAME] 整幅平面 cover 等比放大铺满视口（超出裁切，不变形不留黑边）
+        // [FULLFRAME] 整幅平面在可用区内 contain 完整适配：不裁切主体，黑边留上下/两侧，画面尺寸固定
         fitFullFrame() {
             const m = this.fullFrameMesh;
             if (!m || !this.camera) return;
-            const aspect = window.innerWidth / window.innerHeight;
+            const { aspect } = usableRect();
             const fov = this.camera.fov || 45;
             const d = 8 - (-0.8);
             const hh = Math.tan(fov * Math.PI / 360) * d;
             const hw = hh * aspect;
             const BW = 8;
             const BH = m.geometry.parameters.height;
-            const s = Math.max(hw / (BW / 2), hh / (BH / 2));
+            const s = Math.min(hw / (BW / 2), hh / (BH / 2));
             m.scale.set(s, s, 1);
         }
 
@@ -1416,8 +1432,9 @@
             }
             loader = new THREE.GLTFLoader();
 
-            // 长卷(scrolling)矩形视口取景尚未对齐真机（#426），先默认分页(paging)：fitView 填窗已验收；长卷留手动切换。
+            // 长卷(scrolling)矩形视口取景尚未对齐真机（#426），默认分页(paging)；手机窄屏锁定分页、隐藏切换按钮
             viewMode = 'paging';
+            if (isCoarseMobile() && btnToggle) btnToggle.style.display = 'none';
             
             btnToggle.onclick = toggleMode;
             document.getElementById('btn-prev').onclick = () => switchPagingPage(currentIdx - 1);
@@ -1492,6 +1509,7 @@
     }
 
     function syncUI() {
+        if (isCoarseMobile()) viewMode = 'paging'; // 手机端始终分页，不进长卷
         document.body.className = `mode-${viewMode}`;
         if (coverDismissed) document.body.classList.add('entered');
         btnToggle.textContent = viewMode === 'paging' ? '切换模式：分页' : '切换模式：纵向';
@@ -1562,11 +1580,12 @@
     function onWindowResize() {
         renderer.setSize(window.innerWidth, window.innerHeight);
         const aspect = window.innerWidth / window.innerHeight;
+        const ffAspect = usableRect().aspect;
         frameViews.forEach(f => {
             if (f.camera) {
-                // 整幅模式按视口比例投影；scrolling 视口是原画横条矩形，相机 aspect 用原画比
+                // 整幅模式按可用区比例投影；scrolling 视口是原画横条矩形，相机 aspect 用原画比
                 const ffMode = !!f.fullFrameMesh;
-                f.camera.aspect = ffMode ? aspect : ((f.width && f.height) ? f.width / f.height : aspect);
+                f.camera.aspect = ffMode ? ffAspect : ((f.width && f.height) ? f.width / f.height : aspect);
                 f.camera.updateProjectionMatrix();
             }
             f.updatePlaceholderSize();

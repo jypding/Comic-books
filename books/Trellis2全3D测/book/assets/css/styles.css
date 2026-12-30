@@ -26,24 +26,37 @@ body.mode-scrolling #btn-prev, body.mode-scrolling #btn-next, body.mode-scrollin
 @keyframes spin { to { transform: rotate(360deg); } }
 #error-overlay { position: absolute; top: 0; left: 0; width: 100%; height: 100%; background: rgba(5, 7, 10, 0.9); display: none; align-items: center; justify-content: center; z-index: 200; color: #f87171; text-align: center; padding: 20px; }
 
-/* ---- 气泡条带（导出时新增，不影响既有样式） ---- */
+/* ---- 底部台词栏（外置黑边栏，不叠原画） ---- */
 #bubble-strip {
-    position: absolute;
-    left: 0; right: 0; bottom: 72px;
+    position: fixed;
+    left: 0; right: 0; bottom: 56px;
     display: flex;
     justify-content: center;
+    align-items: center;
     gap: 10px;
+    flex-wrap: wrap;
     padding: 10px 14px;
-    background: linear-gradient(to top, rgba(0,0,0,.82), rgba(0,0,0,0));
+    background: #0a0c10;
+    border-top: 1px solid rgba(255,255,255,.08);
     overflow-x: auto;
-    z-index: 40;
+    z-index: 50;
     font-family: "Microsoft YaHei", "PingFang SC", sans-serif;
 }
 #bubble-strip:empty { display: none; }
+/* 按钮行：固定底部黑边，与台词栏分区，不浮在画面上 */
+body:not(.mode-scrolling) .controls {
+    position: fixed;
+    left: 0; right: 0; bottom: 0;
+    justify-content: center;
+    background: #05070a;
+    padding: 10px 12px;
+    gap: 10px;
+    z-index: 50;
+}
 .bubble-card {
-    flex: 0 0 auto;
+    flex: 0 1 auto;
     min-width: 190px;
-    max-width: 260px;
+    max-width: min(260px, 92vw);
     background: rgba(24,24,28,.92);
     border: 1px solid rgba(255,255,255,.14);
     border-radius: 10px;
