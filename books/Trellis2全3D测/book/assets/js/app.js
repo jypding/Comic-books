@@ -376,14 +376,21 @@
             this.fullFrameMesh = mesh;
 
             if (this.camera) {
+                // 整幅正交朝前：复位相机位置与朝向，清掉 GLB/旧层遗留的俯仰/偏转
                 this.camera.position.set(0, 0, 8);
+                this.camera.quaternion.set(0, 0, 0, 1);
                 this.camera.lookAt(0, 0, 0);
-                // 整幅模式相机投影按可用区比例（扣除底部台词栏），避免画面被底栏压住
                 this.camera.aspect = usableRect().aspect;
                 this.camera.updateProjectionMatrix();
             }
-            // 整幅单层平面：禁用手势缩放与环视，画面大小固定，不靠手捏放大
-            if (this.controls) { this.controls.enableZoom = false; this.controls.enableRotate = false; }
+            // 整幅单层平面：禁用手势缩放/环视/平移，画面大小固定，不靠手捏放大
+            if (this.controls) {
+                this.controls.enableZoom = false;
+                this.controls.enableRotate = false;
+                this.controls.enablePan = false;
+                this.controls.target.set(0, 0, 0);
+                this.controls.update();
+            }
             this.fitFullFrame();
             if (frameViews[currentIdx] === this) {
                 video.play().catch(() => {
@@ -1442,6 +1449,8 @@
             if (btnStart) btnStart.onclick = dismissCover;
             window.addEventListener('resize', onWindowResize);
             document.addEventListener('keydown', onKeyDown);
+            document.addEventListener('touchstart', onTouchStart, { passive: true });
+            document.addEventListener('touchend', onTouchEnd);
 
             // [BUBBLE] 语音总开关（单一按钮）+ 首手势解锁自动播放
             const audioBtn = document.getElementById('btn-bubble-audio');
@@ -1590,7 +1599,8 @@
             }
             f.updatePlaceholderSize();
             if (typeof f.fitFullFrame === 'function') f.fitFullFrame();
-            f.fitView();
+            // 整幅单层视频由 fitFullFrame 取景，不走旧分层/GLB 的 fitView，避免相机被推远或偏转
+            if (!f.fullFrameMesh) f.fitView();
         });
     }
 
@@ -1599,6 +1609,28 @@
             if (e.key === 'ArrowLeft') switchPagingPage(currentIdx - 1);
             if (e.key === 'ArrowRight') switchPagingPage(currentIdx + 1);
         }
+    }
+
+    // 手机上下滑翻页：上滑下一页、下滑上一页；仅分页模式，纵向滑动主导，阈值避免误触
+    let touchStartX = 0, touchStartY = 0, touchStartT = 0, touchSwiped = false;
+    function onTouchStart(e) {
+        if (!e.touches || e.touches.length !== 1) return;
+        touchStartX = e.touches[0].clientX;
+        touchStartY = e.touches[0].clientY;
+        touchStartT = Date.now();
+        touchSwiped = false;
+    }
+    function onTouchEnd(e) {
+        if (touchSwiped || !e.changedTouches || viewMode !== 'paging') return;
+        const t = e.changedTouches[0];
+        const dx = t.clientX - touchStartX;
+        const dy = t.clientY - touchStartY;
+        const dt = Date.now() - touchStartT;
+        if (dt > 600) return; // 按住拖移不算翻页
+        if (Math.abs(dy) < 60 || Math.abs(dy) < Math.abs(dx)) return; // 纵向主导且够长
+        touchSwiped = true;
+        if (dy < 0) switchPagingPage(currentIdx + 1); // 上滑 → 下一页
+        else switchPagingPage(currentIdx - 1);       // 下滑 → 上一页
     }
 
     function animate() {

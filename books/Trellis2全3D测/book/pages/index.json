@@ -7,21 +7,21 @@
       "title": "第一幕",
       "thumbnail": "page0000/thumb.webp",
       "width": 1024,
-      "height": 1024
+      "height": 1004
     },
     {
       "page_id": "page0002",
       "title": "第二幕",
       "thumbnail": "page0002/thumb.webp",
       "width": 1024,
-      "height": 1024
+      "height": 958
     },
     {
       "page_id": "page0004",
       "title": "第三幕",
       "thumbnail": "page0004/thumb.webp",
       "width": 1024,
-      "height": 1024
+      "height": 958
     }
   ]
 }
