@@ -1449,8 +1449,10 @@
             if (btnStart) btnStart.onclick = dismissCover;
             window.addEventListener('resize', onWindowResize);
             document.addEventListener('keydown', onKeyDown);
-            document.addEventListener('touchstart', onTouchStart, { passive: true });
-            document.addEventListener('touchend', onTouchEnd);
+            document.addEventListener('touchstart', onSwipeStart, { capture: true, passive: true });
+            document.addEventListener('touchend', onSwipeEnd, { capture: true });
+            document.addEventListener('pointerdown', onSwipeStart, { capture: true });
+            document.addEventListener('pointerup', onSwipeEnd, { capture: true });
 
             // [BUBBLE] 语音总开关（单一按钮）+ 首手势解锁自动播放
             const audioBtn = document.getElementById('btn-bubble-audio');
@@ -1612,23 +1614,31 @@
     }
 
     // 手机上下滑翻页：上滑下一页、下滑上一页；仅分页模式，纵向滑动主导，阈值避免误触
-    let touchStartX = 0, touchStartY = 0, touchStartT = 0, touchSwiped = false;
-    function onTouchStart(e) {
-        if (!e.touches || e.touches.length !== 1) return;
-        touchStartX = e.touches[0].clientX;
-        touchStartY = e.touches[0].clientY;
-        touchStartT = Date.now();
-        touchSwiped = false;
+    // 双通道 touch + pointer，捕获阶段先于 OrbitControls 收到，避免手势被 canvas 控制器抢占
+    let swipeStartX = 0, swipeStartY = 0, swipeStartT = 0, swiped = false, swiping = false;
+    function _swipePt(e) {
+        const t = (e.touches && e.touches[0]) || (e.changedTouches && e.changedTouches[0]) || e;
+        return { x: t.clientX, y: t.clientY };
     }
-    function onTouchEnd(e) {
-        if (touchSwiped || !e.changedTouches || viewMode !== 'paging') return;
-        const t = e.changedTouches[0];
-        const dx = t.clientX - touchStartX;
-        const dy = t.clientY - touchStartY;
-        const dt = Date.now() - touchStartT;
-        if (dt > 600) return; // 按住拖移不算翻页
-        if (Math.abs(dy) < 60 || Math.abs(dy) < Math.abs(dx)) return; // 纵向主导且够长
-        touchSwiped = true;
+    function _swipeInUi(el) {
+        return !!(el && el.closest && el.closest('.controls, #bubble-strip, #cover-overlay, .header'));
+    }
+    function onSwipeStart(e) {
+        if (e.pointerType === 'mouse') return; // 鼠标走按钮/键盘，不参与翻页手势
+        if (_swipeInUi(e.target)) return;
+        const p = _swipePt(e);
+        swipeStartX = p.x; swipeStartY = p.y; swipeStartT = Date.now();
+        swiped = false; swiping = true;
+    }
+    function onSwipeEnd(e) {
+        if (!swiping || swiped || viewMode !== 'paging') return;
+        if (_swipeInUi(e.target)) return;
+        const p = _swipePt(e);
+        const dx = p.x - swipeStartX, dy = p.y - swipeStartY, dt = Date.now() - swipeStartT;
+        swiping = false;
+        if (dt > 700) return; // 按住拖移不算翻页
+        if (Math.abs(dy) < 50 || Math.abs(dy) < Math.abs(dx)) return; // 纵向主导且够长
+        swiped = true;
         if (dy < 0) switchPagingPage(currentIdx + 1); // 上滑 → 下一页
         else switchPagingPage(currentIdx - 1);       // 下滑 → 上一页
     }
